@@ -39,7 +39,6 @@ async def install_cmd(client, message):
         "أرسل الآن مفتاح **Render API Key** الخاص بحسابك:\n"
         "*(استخرجه من: Account Settings -> API Keys -> Create API Key)*"
     )
-
 @app.on_message(filters.text & filters.private)
 async def handle_inputs(client, message):
     user_id = message.from_user.id
@@ -114,3 +113,4 @@ async def handle_inputs(client, message):
 if __name__ == "__main__":
     threading.Thread(target=run_web, daemon=True).start()
     app.run()
+
