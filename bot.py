@@ -4,7 +4,7 @@ import threading
 import requests
 from flask import Flask
 from pyrogram import Client, filters
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardRemove
 
 API_ID = int(os.environ.get("API_ID", 0))
 API_HASH = os.environ.get("API_HASH", "")
@@ -13,8 +13,7 @@ MAKER_BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 SOURCE_REPO = "https://github." + "com/adnanasd134-bit/mysource"
 RENDER_API = "https://api.render." + "com/v1"
 
-CHANNEL_URL = "https://t." + "me/YourChannel"
-DEV_URL = "https://t." + "me/YourUsername"
+DEV_URL = "https://t." + "me/SERO_0090"
 
 web_app = Flask(__name__)
 @web_app.route('/')
@@ -33,11 +32,11 @@ user_steps = {}
 def main_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🚀 تنصيب السورس الآن", callback_data="start_install")],
-        [InlineKeyboardButton("📖 طريقة استخراج مفتاح Render", callback_data="help_render")],
         [
-            InlineKeyboardButton("📢 قناة السورس", url=CHANNEL_URL),
-            InlineKeyboardButton("👨‍💻 المطور", url=DEV_URL)
-        ]
+            InlineKeyboardButton("👤 معلوماتي", callback_data="my_info"),
+            InlineKeyboardButton("📖 طريقة التنصيب", callback_data="help_render")
+        ],
+        [InlineKeyboardButton("👨‍💻 المطور", url=DEV_URL)]
     ])
 
 def cancel_keyboard():
@@ -48,6 +47,8 @@ def cancel_keyboard():
 @app.on_message(filters.command("start"))
 async def start(client, message):
     user_steps.pop(message.from_user.id, None)
+    clean_msg = await message.reply("⏳", reply_markup=ReplyKeyboardRemove())
+    await clean_msg.delete()
     await message.reply(
         f"أهلاً بك يا {message.from_user.mention} في **مصنع السورس**! ✨\n\n"
         "يمكنك من هنا تنصيب سورسك مجاناً وبشكل آلي بالكامل على منصة Render خلال دقائق.\n\n"
@@ -68,6 +69,30 @@ async def callbacks(client, query):
             reply_markup=cancel_keyboard()
         )
 
+    elif data == "my_info":
+        await query.answer("جاري جلب معلوماتك...")
+        user = query.from_user
+        chat_info = await client.get_chat(user_id)
+        bio = chat_info.bio if chat_info.bio else "لا توجد نبذة"
+        username = f"@{user.username}" if user.username else "لا يوجد معرّف"
+        
+        caption = (
+            f"👤 **بطاقة معلوماتك الشخصية:**\n\n"
+            f"• **الاسم:** {user.first_name}\n"
+            f"• **المعرّف:** {username}\n"
+            f"• **الآيدي:** `{user_id}`\n"
+            f"• **النبذة:** {bio}"
+        )
+        
+        back_btn = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع للقائمة الرئيسية", callback_data="new_home")]])
+        
+        photos = [p async for p in client.get_chat_photos(user_id, limit=1)]
+        await query.message.delete()
+        if photos:
+            await client.send_photo(user_id, photo=photos[0].file_id, caption=caption, reply_markup=back_btn)
+        else:
+            await client.send_message(user_id, text=caption, reply_markup=back_btn)
+
     elif data == "help_render":
         await query.message.edit(
             "📖 **طريقة استخراج مفتاح Render API:**\n\n"
@@ -82,9 +107,18 @@ async def callbacks(client, query):
             ])
         )
 
-    elif data == "cancel_install" or data == "back_home":
+    elif data in ("cancel_install", "back_home"):
         user_steps.pop(user_id, None)
         await query.message.edit(
+            f"أهلاً بك يا {query.from_user.mention} في **مصنع السورس**! ✨\n\n"
+            "اختر من الأزرار بالأسفل للبدء:",
+            reply_markup=main_keyboard()
+        )
+
+    elif data == "new_home":
+        await query.message.delete()
+        await client.send_message(
+            user_id,
             f"أهلاً بك يا {query.from_user.mention} في **مصنع السورس**! ✨\n\n"
             "اختر من الأزرار بالأسفل للبدء:",
             reply_markup=main_keyboard()
