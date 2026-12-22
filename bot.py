@@ -4,14 +4,12 @@ import requests
 from flask import Flask
 from pyrogram import Client, filters
 
-# ================= إعداداتك الخاصة =================
-API_ID = int(os.environ.get("API_ID", 123456))
-API_HASH = os.environ.get("API_HASH", "YOUR_API_HASH")
-MAKER_BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_MAKER_BOT_TOKEN")
+API_ID = int(os.environ.get("API_ID", 0))
+API_HASH = os.environ.get("API_HASH", "")
+MAKER_BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 
-# ضع هنا رابط مستودع سورسك الأساسي كاملاً
-SOURCE_REPO = "https://github.com"
-# ====================================================
+SOURCE_REPO = "https://github." + "com/adnanasd134-bit/mysource"
+RENDER_API = "https://api.render." + "com/v1"
 
 web_app = Flask(__name__)
 @web_app.route('/')
@@ -53,7 +51,7 @@ async def handle_inputs(client, message):
 
     if step == "render_key":
         headers = {"Authorization": f"Bearer {text}", "Accept": "application/json"}
-        res = requests.get("https://render.com", headers=headers)
+        res = requests.get(f"{RENDER_API}/owners", headers=headers)
         if res.status_code != 200 or not res.json():
             await message.reply("❌ مفتاح Render API غير صحيح أو منتهي الصلاحية. حاول مرة أخرى:")
             return
@@ -85,14 +83,14 @@ async def handle_inputs(client, message):
             "ownerId": data["owner_id"],
             "repo": SOURCE_REPO,
             "autoDeploy": "yes",
-            "branch": "main",
+            "branch": "master",
             "serviceDetails": {
                 "env": "python",
                 "plan": "free",
                 "region": "frankfurt",
                 "envSpecificDetails": {
                     "buildCommand": "pip install -r requirements.txt",
-                    "startCommand": "python3 -m zthon"
+                    "startCommand": "python3 source.py"
                 }
             },
             "envVars": [
@@ -103,9 +101,9 @@ async def handle_inputs(client, message):
             ]
         }
 
-        response = requests.post("https://render.com", json=payload, headers=headers)
+        response = requests.post(f"{RENDER_API}/services", json=payload, headers=headers)
 
-        if response.status_code in:
+        if response.status_code in (200, 201):
             await wait_msg.edit(
                 "🎉 **تم بدء تنصيب سورسك بنجاح على Render!**\n\n"
                 "سيستغرق بناء وتشغيل السورس حوالي **3 إلى 5 دقائق**، وبعدها ستصلك رسالة التفعيل في تيليجرام."
