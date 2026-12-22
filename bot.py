@@ -20,6 +20,9 @@ def home():
 def run_web():
     port = int(os.environ.get("PORT", 8080))
     web_app.run(host="0.0.0.0", port=port)
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
+app = Client("render_maker", api_id=API_ID, api_hash=API_HASH, bot_token=MAKER_BOT_TOKEN)
 
 app = Client("render_maker", api_id=API_ID, api_hash=API_HASH, bot_token=MAKER_BOT_TOKEN)
 user_steps = {}
