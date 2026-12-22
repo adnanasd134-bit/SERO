@@ -4,6 +4,7 @@ import threading
 import requests
 from flask import Flask
 from pyrogram import Client, filters
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 API_ID = int(os.environ.get("API_ID", 0))
 API_HASH = os.environ.get("API_HASH", "")
@@ -11,6 +12,9 @@ MAKER_BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 
 SOURCE_REPO = "https://github." + "com/adnanasd134-bit/mysource"
 RENDER_API = "https://api.render." + "com/v1"
+
+CHANNEL_URL = "https://t." + "me/YourChannel"
+DEV_URL = "https://t." + "me/YourUsername"
 
 web_app = Flask(__name__)
 @web_app.route('/')
@@ -26,22 +30,66 @@ asyncio.set_event_loop(loop)
 app = Client("render_maker", api_id=API_ID, api_hash=API_HASH, bot_token=MAKER_BOT_TOKEN)
 user_steps = {}
 
+def main_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🚀 تنصيب السورس الآن", callback_data="start_install")],
+        [InlineKeyboardButton("📖 طريقة استخراج مفتاح Render", callback_data="help_render")],
+        [
+            InlineKeyboardButton("📢 قناة السورس", url=CHANNEL_URL),
+            InlineKeyboardButton("👨‍💻 المطور", url=DEV_URL)
+        ]
+    ])
+
+def cancel_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("❌ إلغاء العملية", callback_data="cancel_install")]
+    ])
+
 @app.on_message(filters.command("start"))
 async def start(client, message):
+    user_steps.pop(message.from_user.id, None)
     await message.reply(
-        "أهلاً بك في بوت تنصيب السورس على منصة Render!\n\n"
-        "لتنصيب سورسك مجاناً وبشكل تلقائي، أرسل الأمر /install"
+        f"أهلاً بك يا {message.from_user.mention} في **مصنع السورس**! ✨\n\n"
+        "يمكنك من هنا تنصيب سورسك مجاناً وبشكل آلي بالكامل على منصة Render خلال دقائق.\n\n"
+        "اختر من الأزرار بالأسفل للبدء:",
+        reply_markup=main_keyboard()
     )
+@app.on_callback_query()
+async def callbacks(client, query):
+    user_id = query.from_user.id
+    data = query.data
 
-@app.on_message(filters.command("install"))
-async def install_cmd(client, message):
-    user_id = message.from_user.id
-    user_steps[user_id] = {"step": "render_key"}
-    await message.reply(
-        "**الخطوة 1 من 3:**\n"
-        "أرسل الآن مفتاح **Render API Key** الخاص بحسابك:\n"
-        "*(استخرجه من: Account Settings -> API Keys -> Create API Key)*"
-    )
+    if data == "start_install":
+        user_steps[user_id] = {"step": "render_key"}
+        await query.message.edit(
+            "**الخطوة 1 من 3:** 🔑\n\n"
+            "أرسل الآن مفتاح **Render API Key** الخاص بحسابك:\n"
+            "*(استخرجه من: Account Settings -> API Keys -> Create API Key)*",
+            reply_markup=cancel_keyboard()
+        )
+
+    elif data == "help_render":
+        await query.message.edit(
+            "📖 **طريقة استخراج مفتاح Render API:**\n\n"
+            "1. سجّل الدخول إلى حسابك في منصة Render.\n"
+            "2. اضغط على صورة حسابك في الأعلى ثم اختر **Account Settings**.\n"
+            "3. من القائمة اختر **API Keys**.\n"
+            "4. اضغط على **Create API Key** واكتب أي اسم ثم انسخ الكود.\n"
+            "5. ارجع إلى هنا واضغط على **🚀 تنصيب السورس الآن** وأرسله.",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("🚀 تنصيب السورس الآن", callback_data="start_install")],
+                [InlineKeyboardButton("🔙 رجوع", callback_data="back_home")]
+            ])
+        )
+
+    elif data == "cancel_install" or data == "back_home":
+        user_steps.pop(user_id, None)
+        await query.message.edit(
+            f"أهلاً بك يا {query.from_user.mention} في **مصنع السورس**! ✨\n\n"
+            "اختر من الأزرار بالأسفل للبدء:",
+            reply_markup=main_keyboard()
+        )
+
 @app.on_message(filters.text & filters.private)
 async def handle_inputs(client, message):
     user_id = message.from_user.id
@@ -55,19 +103,28 @@ async def handle_inputs(client, message):
         headers = {"Authorization": f"Bearer {text}", "Accept": "application/json"}
         res = requests.get(f"{RENDER_API}/owners", headers=headers)
         if res.status_code != 200 or not res.json():
-            await message.reply("❌ مفتاح Render API غير صحيح أو منتهي الصلاحية. حاول مرة أخرى:")
+            await message.reply("❌ مفتاح Render API غير صحيح أو منتهي الصلاحية. حاول مرة أخرى:", reply_markup=cancel_keyboard())
             return
         
         owner_id = res.json()[0]["owner"]["id"]
         user_steps[user_id]["render_key"] = text
         user_steps[user_id]["owner_id"] = owner_id
         user_steps[user_id]["step"] = "session"
-        await message.reply("✅ تم التحقق من حساب Render!\n\n**الخطوة 2 من 3:**\nأرسل الآن كود الجلسة (**STRING_SESSION**):")
+        await message.reply(
+            "✅ تم التحقق من حساب Render بنجاح!\n\n"
+            "**الخطوة 2 من 3:** 🔐\n"
+            "أرسل الآن كود الجلسة (**STRING_SESSION**):",
+            reply_markup=cancel_keyboard()
+        )
 
     elif step == "session":
         user_steps[user_id]["session"] = text
         user_steps[user_id]["step"] = "bot_token"
-        await message.reply("**الخطوة 3 من 3:**\nأرسل الآن توكن البوت المساعد (**BOT_TOKEN**):")
+        await message.reply(
+            "**الخطوة 3 من 3:** 🤖\n"
+            "أرسل الآن توكن البوت المساعد (**BOT_TOKEN**):",
+            reply_markup=cancel_keyboard()
+        )
 
     elif step == "bot_token":
         data = user_steps.pop(user_id)
@@ -108,10 +165,11 @@ async def handle_inputs(client, message):
         if response.status_code in (200, 201):
             await wait_msg.edit(
                 "🎉 **تم بدء تنصيب سورسك بنجاح على Render!**\n\n"
-                "سيستغرق بناء وتشغيل السورس حوالي **3 إلى 5 دقائق**، وبعدها ستصلك رسالة التفعيل في تيليجرام."
+                "سيستغرق بناء وتشغيل السورس حوالي **3 إلى 5 دقائق**، وبعدها ستصلك رسالة التفعيل في تيليجرام.",
+                reply_markup=main_keyboard()
             )
         else:
-            await wait_msg.edit(f"❌ حدث خطأ أثناء الإنشاء من Render:\n`{response.text}`")
+            await wait_msg.edit(f"❌ حدث خطأ أثناء الإنشاء من Render:\n`{response.text}`", reply_markup=main_keyboard())
 
 if __name__ == "__main__":
     threading.Thread(target=run_web, daemon=True).start()
