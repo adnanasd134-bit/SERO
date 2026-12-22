@@ -1,4 +1,5 @@
-import os
+import asyncio
+
 import threading
 import requests
 from flask import Flask
@@ -109,8 +110,9 @@ async def handle_inputs(client, message):
             )
         else:
             await wait_msg.edit(f"❌ حدث خطأ أثناء الإنشاء من Render:\n`{response.text}`")
-
 if __name__ == "__main__":
     threading.Thread(target=run_web, daemon=True).start()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     app.run()
 
